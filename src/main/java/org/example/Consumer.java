@@ -23,7 +23,13 @@ public class Consumer {
                     byte[] messageBytes = new byte[length];
                     inputStream.readFully(messageBytes);
                     String message = new String(messageBytes, StandardCharsets.UTF_8);
-                    System.out.println("Consumed message: " + message);
+                    Document document = DocumentUtils.deserializeFromString(message);
+                    byte[] ackName = document.get_id().getBytes(StandardCharsets.UTF_8);
+                    outputStream.write(0x04);
+                    outputStream.write(ackName.length); // 1 byte length
+                    outputStream.write(ackName);        // queue name bytes
+                    outputStream.flush();
+                    System.out.println("Consumed message: " + document);
                 } else {
                     System.out.println("No message available.");
                 }

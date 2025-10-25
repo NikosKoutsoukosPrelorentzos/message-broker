@@ -4,6 +4,7 @@ package org.example;
 import com.mongodb.client.*;
 import com.mongodb.client.model.Sorts;
 import org.bson.Document;
+import org.bson.types.ObjectId;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +42,6 @@ public class MongoDBConnector {
     }
 
     public static void deleteMessages(String id) {
-        collection.deleteOne(new Document("_id", id));
+        collection.deleteOne(new Document("_id", new ObjectId(id)));
     }
 }
