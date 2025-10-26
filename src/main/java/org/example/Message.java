@@ -11,16 +11,16 @@ import java.util.Date;
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
-public class Document {
-    private String _id;
+public class Message {
+    private String id;
     private String queueName;
     private String payload;
     private Date timestamp;
     private String status;
 
-    public static Document fromDocument(org.bson.Document document) {
-        return Document.builder()
-                ._id(document.get("_id").toString())
+    public static Message fromDocument(org.bson.Document document) {
+        return Message.builder()
+                .id(document.get("_id").toString())
                 .queueName(document.getString("queueName"))
                 .payload(document.getString("payload"))
                 .timestamp(document.getDate("timestamp"))

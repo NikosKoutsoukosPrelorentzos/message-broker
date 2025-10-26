@@ -19,29 +19,29 @@ public class MongoDBConnector {
         collection = database.getCollection("messages");
     }
 
-    public static Document saveMessage(String queueName, String payload) {
-        Document message = new Document("queueName", queueName)
+    public Message saveMessage(String queueName, String payload) {
+        Document document = new Document("queueName", queueName)
                 .append("payload", payload)
                 .append("timestamp", new java.util.Date())
                 .append("status", "queued");
-        collection.insertOne(message);
-        return message;
+        collection.insertOne(document);
+        return Message.fromDocument(document);
     }
 
-    public static List<Document> retrieveMessages(String queueName) {
+    public List<Message> retrieveMessages(String queueName) {
         FindIterable<Document> iterable = collection
                 .find(new Document("queueName", queueName))
                 .sort(Sorts.ascending("timestamp"));
 
-        List<Document> messages = new ArrayList<>();
+        List<Message> messages = new ArrayList<>();
         for (Document doc : iterable) {
-            messages.add(doc);
+            messages.add(Message.fromDocument(doc));
         }
 
         return messages;
     }
 
-    public static void deleteMessages(String id) {
+    public void deleteMessages(String id) {
         collection.deleteOne(new Document("_id", new ObjectId(id)));
     }
 }

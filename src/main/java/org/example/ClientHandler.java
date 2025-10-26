@@ -3,74 +3,73 @@ package org.example;
 import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.IOException;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
 public class ClientHandler implements Runnable {
-    private final Socket clientSocket;
+    private final Client client;
+    private final MessageBroker messageBroker;
 
-    public ClientHandler(Socket socket) {
-        this.clientSocket = socket;
+    public ClientHandler(Client client, MessageBroker messageBroker) {
+        this.client = client;
+        this.messageBroker = messageBroker;
     }
 
     @Override
     public void run() {
-        DataInputStream inputStream;
+        DataInputStream inputStream = client.getDataInputStream();
+        String queueConsumeName = null;
         try {
-            inputStream = new DataInputStream(clientSocket.getInputStream());
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-        while (true) {
-            try {
+            while (true) {
                 byte commandCode = inputStream.readByte(); // 1 byte
                 // Dispatch based on commandCode
                 switch (commandCode) {
                     case 0x01: // CONNECT
-                        int clientNameLength = inputStream.readUnsignedByte(); // 1 byte
-                        byte[] clientNameBytes = new byte[clientNameLength];
-                        inputStream.readFully(clientNameBytes);
-                        String clientName = new String(clientNameBytes, StandardCharsets.UTF_8);
+                        System.out.println("CONNECT");
+                        String clientName = convertBytesToString(inputStream);
                         System.out.println("CONNECT: " + clientName);
                         break;
                     case 0x02: // PUBLISH
-                        int queueNameLength = inputStream.readUnsignedByte(); // 1 byte
-                        byte[] queueNameBytes = new byte[queueNameLength];
-                        inputStream.readFully(queueNameBytes);
-                        String queueName = new String(queueNameBytes, StandardCharsets.UTF_8);
-                        int payloadLength = inputStream.readInt(); // 4 bytes
-                        byte[] payloadBytes = new byte[payloadLength];
-                        inputStream.readFully(payloadBytes);
-                        String message = new String(payloadBytes, StandardCharsets.UTF_8);
+                        System.out.println("PUBLISH");
+                        String queueName = convertBytesToString(inputStream);
+                        String message = convertBytesToMessage(inputStream);
                         System.out.println("PUBLISH : " + queueName + " MESSAGE: " + message);
-                        MessageBroker.publish(queueName, message);
+                        messageBroker.publish(queueName, message);
                         break;
                     case 0x03: // CONSUME
                         System.out.println("CONSUME");
-                        int queueConsumeNameLength = inputStream.readUnsignedByte(); // 1 byte
-                        byte[] queueConsumeNameBytes = new byte[queueConsumeNameLength];
-                        inputStream.readFully(queueConsumeNameBytes);
-                        String queueConsumeName = new String(queueConsumeNameBytes, StandardCharsets.UTF_8);
-                        MessageBroker.consume(queueConsumeName, clientSocket);
+                        queueConsumeName = convertBytesToString(inputStream);
+                        messageBroker.consumeQueuedMessages(queueConsumeName, client);
                         break;
                     case 0x04: // ACKNOWLEDGE
                         System.out.println("ACKNOWLEDGE");
-                        int idNameLength = inputStream.readUnsignedByte(); // 1 byte
-                        byte[] idNameBytes = new byte[idNameLength];
-                        inputStream.readFully(idNameBytes);
-                        String idName = new String(idNameBytes, StandardCharsets.UTF_8);
-                        MessageBroker.acknowledge(idName);
+                        String idName = convertBytesToString(inputStream);
+                        messageBroker.acknowledgeMessage(idName);
                         break;
                     default:
                         System.out.println("Unknown command: " + commandCode);
                 }
-            } catch (EOFException e) {
-                System.out.println("Client disconnected.");
-                break;
-            } catch (IOException e) {
-                System.out.println("Error reading from client: " + e.getMessage());
-                break;
             }
+        } catch (EOFException e) {
+            System.out.println("Client disconnected.");
+            if (queueConsumeName != null && !queueConsumeName.isEmpty()) {
+                messageBroker.removeConsumerFromQueue(queueConsumeName);
+            }
+        } catch (IOException e) {
+            System.out.println("Error reading from client: " + e.getMessage());
         }
+    }
+
+    private String convertBytesToString(DataInputStream inputStream) throws IOException {
+        int byteLength = inputStream.readUnsignedByte(); // 1 byte
+        byte[] strBytes = new byte[byteLength];
+        inputStream.readFully(strBytes);
+        return new String(strBytes, StandardCharsets.UTF_8);
+    }
+
+    private String convertBytesToMessage(DataInputStream inputStream) throws IOException {
+        int payloadLength = inputStream.readInt(); // 4 bytes
+        byte[] payloadBytes = new byte[payloadLength];
+        inputStream.readFully(payloadBytes);
+        return new String(payloadBytes, StandardCharsets.UTF_8);
     }
 }

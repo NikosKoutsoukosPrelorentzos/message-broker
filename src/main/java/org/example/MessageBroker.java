@@ -1,50 +1,34 @@
 package org.example;
 
-import org.bson.Document;
-
-import java.io.DataOutputStream;
 import java.io.IOException;
-import java.net.Socket;
-import java.nio.charset.StandardCharsets;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class MessageBroker {
-    private static final ConcurrentHashMap<String, Socket> queueClientSocketMap = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Client> queueClientSocketMap = new ConcurrentHashMap<>();
+    private final MongoDBConnector mongoDBConnector;
 
-    public static void publish(String queueName, String message) throws IOException {
-        Document document = MongoDBConnector.saveMessage(queueName, message);
+    public MessageBroker(MongoDBConnector mongoDBConnector) {
+        this.mongoDBConnector = mongoDBConnector;
+    }
+
+    public void publish(String queueName, String message) throws IOException {
+        Message savedMessage = mongoDBConnector.saveMessage(queueName, message);
         if (queueClientSocketMap.containsKey(queueName)) {
-            Socket clientSocket = queueClientSocketMap.get(queueName);
-            DataOutputStream out = new DataOutputStream(clientSocket.getOutputStream());
-            byte[] messageBytes =
-                    Objects.requireNonNull(DocumentUtils.serializeToJson(org.example.Document.fromDocument(document)))
-                            .getBytes(StandardCharsets.UTF_8);
-            out.writeInt(messageBytes.length); // 4 bytes length
-            out.write(messageBytes);           // message bytes
-            out.flush();
-            out.flush();
+            Client client = queueClientSocketMap.get(queueName);
+            client.sendMessageToClient(savedMessage);
         }
     }
 
-    public static void consume(String queueName, Socket clientSocket) throws IOException {
-        queueClientSocketMap.computeIfAbsent(queueName, k -> clientSocket);
-        DataOutputStream out = new DataOutputStream(clientSocket.getOutputStream());
-        MongoDBConnector.retrieveMessages(queueName).forEach(document -> {
-            try {
-                byte[] messageBytes =
-                        DocumentUtils.serializeToJson(org.example.Document.fromDocument(
-                                document)).getBytes(StandardCharsets.UTF_8);
-                out.writeInt(messageBytes.length); // 4 bytes length
-                out.write(messageBytes);           // message bytes
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
-        });
-        out.flush();
+    public void consumeQueuedMessages(String queueName, Client client) throws IOException {
+        queueClientSocketMap.computeIfAbsent(queueName, k -> client);
+        mongoDBConnector.retrieveMessages(queueName).forEach(client::sendMessageToClient);
     }
 
-    public static void acknowledge(String id) throws IOException {
-        MongoDBConnector.deleteMessages(id);
+    public void removeConsumerFromQueue(String queueName) {
+        queueClientSocketMap.remove(queueName);
+    }
+
+    public void acknowledgeMessage(String id) throws IOException {
+        mongoDBConnector.deleteMessages(id);
     }
 }

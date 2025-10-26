@@ -1,4 +1,4 @@
-package org.example;
+package org.example.clients;
 
 import java.io.OutputStream;
 import java.net.Socket;
@@ -19,11 +19,11 @@ public class Publisher {
 
             // PUBLISH
             outputStream.write(0x02); // Command code for PUBLISH
-            byte[] queueName = "myQueue".getBytes(StandardCharsets.UTF_8);
+            byte[] queueName = "myQueue121".getBytes(StandardCharsets.UTF_8);
             outputStream.write(queueName.length); // 1 byte length
             outputStream.write(queueName);        // queue name bytes
 
-            byte[] message = "Hello from client!".getBytes(StandardCharsets.UTF_8);
+            byte[] message = "Hello from client! 64654654".getBytes(StandardCharsets.UTF_8);
             byte[] messageLength = ByteBuffer.allocate(4).putInt(message.length).array();
             outputStream.write(messageLength); // 4 bytes message length
             outputStream.write(message);       // message bytes
