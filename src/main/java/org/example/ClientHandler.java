@@ -20,19 +20,11 @@ public class ClientHandler implements Runnable {
         String queueConsumeName = null;
         try {
             while (true) {
-                byte commandCode = inputStream.readByte(); // 1 byte
-                // Dispatch based on commandCode
-                switch (commandCode) {
-                    case 0x01: // CONNECT
-                        System.out.println("CONNECT");
-                        String clientName = convertBytesToString(inputStream);
-                        System.out.println("CONNECT: " + clientName);
-                        break;
+                switch (inputStream.readByte()) {
                     case 0x02: // PUBLISH
                         System.out.println("PUBLISH");
                         String queueName = convertBytesToString(inputStream);
                         String message = convertBytesToMessage(inputStream);
-                        System.out.println("PUBLISH : " + queueName + " MESSAGE: " + message);
                         messageBroker.publish(queueName, message);
                         break;
                     case 0x03: // CONSUME
@@ -46,7 +38,7 @@ public class ClientHandler implements Runnable {
                         messageBroker.acknowledgeMessage(idName);
                         break;
                     default:
-                        System.out.println("Unknown command: " + commandCode);
+                        System.out.println("Unknown command");
                 }
             }
         } catch (EOFException e) {
